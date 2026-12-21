@@ -1,0 +1,63 @@
+spec:
+  inputs:
+    platform:
+      options: [android, ios]
+      default: android
+      description: Choose one build. iOS requires access to a macOS runner.
+    hosted:
+      type: boolean
+      default: false
+      description: Run the smoke test on one paid device after the build.
+---
+# Run from Build > Pipelines > New pipeline on the protected default branch.
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
+
+.build-android:
+  image: fabernovel/android:api-35-v1.9.0@sha256:b73ddf8158d97594a41d2bf3a0b414da03ea2681ba3544ac1abf16e647f9a750
+  script:
+    - command -v zip || (apt-get update && apt-get install -y --no-install-recommends zip)
+    - export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+    - export PATH="$JAVA_HOME/bin:$PATH"
+    - ./scripts/build-android.sh
+  artifacts:
+    paths: [build/Smoke.apk]
+    expire_in: 1 day
+
+.build-ios:
+  tags: [saas-macos-medium-m1]
+  image: macos-26-xcode-26
+  script:
+    - ./scripts/build-ios.sh
+  artifacts:
+    paths: [build/Smoke.app.zip]
+    expire_in: 1 day
+
+build-app:
+  stage: build
+  extends: .build-$[[ inputs.platform ]]
+
+smoke:
+  stage: test
+  variables:
+    DEVICE_ROUTER_MODE: "hosted-$[[ inputs.hosted ]]"
+  rules:
+    - if: '$DEVICE_ROUTER_MODE == "hosted-true"'
+  needs: [build-app]
+  image: node:22-bookworm@sha256:9e8b1147e80ab337b0f2f41bfac690fea276ca07260da6131096cee403152d63
+  # Scope the protected, masked CI variable to this environment only.
+  environment:
+    name: devicerouter
+    action: verify
+  resource_group: devicerouter
+  timeout: 10 minutes
+  script:
+    - test -n "${AGENT_DEVICE_CLOUD_API_KEY:?Set the protected devicerouter CI variable}"
+    - npm ci --ignore-scripts
+    - ./scripts/test.sh $[[ inputs.platform ]]
+  artifacts:
+    when: on_failure
+    access: maintainer
+    paths: [artifacts/]
+    expire_in: 1 day
