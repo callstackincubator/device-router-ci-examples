@@ -13,7 +13,7 @@ cd device-router-ci-examples
 
 1. Fork the repo into a trusted account, enable Actions and restrict updates to `main` to trusted maintainers.
 2. Open **Actions → Mobile CI → Run workflow** on `main`. Leave `hosted` unchecked. Download the Android APK and zipped simulator app from the run summary.
-3. For device tests, create a `devicerouter` environment in **Settings → Environments**. Limit deployments to the `main` branch. Add a dedicated, limited [DeviceRouter API key](https://agent-device.dev/app/keys) as the environment secret `AGENT_DEVICE_CLOUD_API_KEY`. Require review if others can dispatch workflows.
+3. For device tests, create a `devicerouter` environment in **Settings → Environments**. Limit deployments to the `main` branch. Add a dedicated, limited [DeviceRouter API key](https://router.agent-device.dev/app/keys) as the environment secret `AGENT_DEVICE_CLOUD_API_KEY`. Require review if others can dispatch workflows.
 4. Run [Mobile CI](.github/workflows/ci.yml) again with `hosted` checked. Two Linux jobs run in parallel. Your account needs two concurrent sessions. To run one platform, narrow the smoke job matrix.
 
 ## GitLab CI
@@ -33,7 +33,7 @@ sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
 ./scripts/build-ios.sh      # build/Smoke.app.zip (arm64 simulator)
 ```
 
-Copy the relevant output to the same path on a trusted Linux runner with Node 22.12+, npm, unzip and GNU coreutils. Inject the key through your secret manager. Run one of the last two commands per device.
+Copy the relevant output to the same path on a trusted Linux runner with Node 22.12+, npm, unzip and GNU coreutils. For Android, put the Android SDK platform-tools directory on PATH so the test job can run `adb`. Inject the key through your secret manager. Run one of the last two commands per device.
 
 ```sh
 npm ci --ignore-scripts
@@ -43,7 +43,7 @@ npm ci --ignore-scripts
 
 ## Cost and cleanup
 
-Each session requests at most **5 minutes and $0.50**. The GitHub pair is capped at $1 and one GitLab test at $0.50, plus any CI runner charges. Retries create fresh sessions. Check the disconnect output and [DeviceRouter](https://agent-device.dev/app) before retrying.
+Each session requests at most **5 minutes and $0.50**. The GitHub pair is capped at $1 and one GitLab test at $0.50, plus any CI runner charges. Retries create fresh sessions. Check the disconnect output and [DeviceRouter](https://router.agent-device.dev/app/sessions) before retrying.
 
 The script attempts to disconnect on success, error or a handled interruption. A hard runner shutdown can bypass cleanup. If the runner is still available, run `./node_modules/.bin/agent-device disconnect --session <name>` with the name printed at startup. Otherwise check the session in the dashboard. Revoke the key and delete the CI secret when finished.
 

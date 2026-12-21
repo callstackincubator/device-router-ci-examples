@@ -2,7 +2,10 @@
 set -euo pipefail
 
 case "${1:-}" in
-  android) app=build/Smoke.apk ;;
+  android)
+    command -v adb >/dev/null || { echo 'Add Android platform-tools to PATH before booking' >&2; exit 1; }
+    app=build/Smoke.apk
+    ;;
   ios)
     unzip -qo build/Smoke.app.zip -d build
     app=build/Smoke.app

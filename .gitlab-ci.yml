@@ -54,6 +54,7 @@ smoke:
   timeout: 10 minutes
   script:
     - test -n "${AGENT_DEVICE_CLOUD_API_KEY:?Set the protected devicerouter CI variable}"
+    - if [ "$[[ inputs.platform ]]" = android ]; then apt-get update && apt-get install -y --no-install-recommends adb; fi
     - npm ci --ignore-scripts
     - ./scripts/test.sh $[[ inputs.platform ]]
   artifacts:
