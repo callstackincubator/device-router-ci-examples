@@ -27,7 +27,7 @@ jobs:
           agent-device install "${{ steps.app.outputs.app-path }}" --platform ios
           agent-device open dev.example.smoke
           agent-device wait text Continue 15000
-          agent-device find Continue click
+          agent-device press 'role=button label="Continue"'
           agent-device wait text Success 10000
           agent-device screenshot ios.png
       - uses: actions/upload-artifact@v6
@@ -55,7 +55,7 @@ jobs:
           agent-device install android/app/build/outputs/apk/release/app-release.apk --platform android
           agent-device open dev.example.smoke
           agent-device wait text Continue 15000
-          agent-device find Continue click
+          agent-device press 'role=button label="CONTINUE"'
           agent-device wait text Success 10000
           agent-device screenshot android.png
       - uses: actions/upload-artifact@v6
