@@ -45,7 +45,7 @@ jobs:
           node-version: 24
       - run: npm ci
       - run: npx expo prebuild --platform android
-      - run: ./gradlew assembleRelease -PreactNativeArchitectures=x86_64
+      - run: ./gradlew assembleRelease
         working-directory: android
       - uses: callstack/agent-device-action@v1
         with:
