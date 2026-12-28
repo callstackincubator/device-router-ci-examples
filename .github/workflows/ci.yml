@@ -22,7 +22,14 @@ jobs:
         with:
           configuration: release
           max-usd: '0.50'
-      - run: ./smoke.sh ios "${{ steps.app.outputs.app-path }}"
+      - run: |
+          agent-device connect cloud --platform ios --max-minutes 5 --max-usd 0.50 --no-login > /dev/null
+          agent-device install "${{ steps.app.outputs.app-path }}" --platform ios
+          agent-device open dev.example.smoke
+          agent-device wait text Continue 15000
+          agent-device find Continue click
+          agent-device wait text Success 10000
+          agent-device screenshot ios.png
       - uses: actions/upload-artifact@v6
         with:
           name: ios
@@ -38,16 +45,19 @@ jobs:
           node-version: 24
       - run: npm ci
       - run: npx expo prebuild --platform android
-      - uses: actions/cache@v5
-        with:
-          path: ~/.gradle/wrapper
-          key: gradle-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
       - run: ./gradlew assembleRelease -PreactNativeArchitectures=x86_64
         working-directory: android
       - uses: callstack/agent-device-action@v1
         with:
           device-router-key: ${{ secrets.DEVICE_ROUTER_KEY }}
-      - run: ./smoke.sh android android/app/build/outputs/apk/release/app-release.apk
+      - run: |
+          agent-device connect cloud --platform android --max-minutes 5 --max-usd 0.50 --no-login > /dev/null
+          agent-device install android/app/build/outputs/apk/release/app-release.apk --platform android
+          agent-device open dev.example.smoke
+          agent-device wait text Continue 15000
+          agent-device find Continue click
+          agent-device wait text Success 10000
+          agent-device screenshot android.png
       - uses: actions/upload-artifact@v6
         with:
           name: android
