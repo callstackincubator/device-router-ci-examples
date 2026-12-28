@@ -1,0 +1,8 @@
+{
+  "expo": {
+    "name": "Smoke",
+    "slug": "smoke",
+    "ios": { "bundleIdentifier": "dev.example.smoke" },
+    "android": { "package": "dev.example.smoke" }
+  }
+}

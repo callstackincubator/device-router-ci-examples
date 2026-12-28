@@ -1,84 +1,64 @@
 name: Mobile CI
-on:
-  workflow_dispatch:
-    inputs:
-      hosted:
-        description: Run both DeviceRouter tests (up to $1 total per run)
-        type: boolean
-        default: false
+on: workflow_dispatch
 
 permissions:
   contents: read
 
 jobs:
-  build:
-    if: github.ref == 'refs/heads/main'
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: android
-            runner: ubuntu-24.04
-            file: Smoke.apk
-          - platform: ios
-            runner: macos-15
-            file: Smoke.app.zip
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
-        if: matrix.platform == 'android'
-        with:
-          distribution: temurin
-          java-version: '17'
-      - if: matrix.platform == 'android'
-        run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'build-tools;35.0.0'
-      - run: ./scripts/build-${{ matrix.platform }}.sh
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        with:
-          name: ${{ matrix.platform }}
-          path: build/${{ matrix.file }}
-          if-no-files-found: error
-          retention-days: 1
-
-  smoke:
-    needs: build
-    if: inputs.hosted && github.ref == 'refs/heads/main'
+  ios:
+    runs-on: ubuntu-latest
     environment: devicerouter
-    strategy:
-      fail-fast: false
-      matrix:
-        platform: [android, ios]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
-          persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+          node-version: 24
+      - run: npm ci
+      - uses: callstack/agent-device-action@v1
         with:
-          node-version: '22'
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+          device-router-key: ${{ secrets.DEVICE_ROUTER_KEY }}
+      - uses: callstack/agent-device-action/build@v1
+        id: app
         with:
-          name: ${{ matrix.platform }}
-          path: build
-      - name: Put Android platform tools on PATH
-        if: matrix.platform == 'android'
-        run: |
-          test -x "$ANDROID_HOME/platform-tools/adb"
-          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-      - run: npm ci --ignore-scripts
-      - run: ./scripts/test.sh ${{ matrix.platform }}
-        env:
-          AGENT_DEVICE_CLOUD_API_KEY: ${{ secrets.AGENT_DEVICE_CLOUD_API_KEY }}
-      - if: failure()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+          configuration: release
+          max-usd: '0.50'
+      - run: |
+          agent-device connect cloud --platform ios --max-minutes 5 --max-usd 0.50 --no-login > /dev/null
+          agent-device install "${{ steps.app.outputs.app-path }}" --platform ios
+          agent-device open dev.example.smoke
+          agent-device wait text Continue 15000
+          agent-device press 'role=button label="Continue"'
+          agent-device wait text Success 10000
+          agent-device screenshot ios.png
+      - uses: actions/upload-artifact@v6
         with:
-          name: failure-${{ matrix.platform }}
-          path: artifacts/
-          if-no-files-found: ignore
-          retention-days: 1
+          name: ios
+          path: ios.png
+
+  android:
+    runs-on: ubuntu-latest
+    environment: devicerouter
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npx expo prebuild --platform android
+      - run: ./gradlew assembleRelease
+        working-directory: android
+      - uses: callstack/agent-device-action@v1
+        with:
+          device-router-key: ${{ secrets.DEVICE_ROUTER_KEY }}
+      - run: |
+          agent-device connect cloud --platform android --max-minutes 5 --max-usd 0.50 --no-login > /dev/null
+          agent-device install android/app/build/outputs/apk/release/app-release.apk --platform android
+          agent-device open dev.example.smoke
+          agent-device wait text Continue 15000
+          agent-device press 'role=button label="CONTINUE"'
+          agent-device wait text Success 10000
+          agent-device screenshot android.png
+      - uses: actions/upload-artifact@v6
+        with:
+          name: android
+          path: android.png
